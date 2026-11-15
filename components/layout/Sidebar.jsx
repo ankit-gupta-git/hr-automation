@@ -22,7 +22,7 @@ import { useAppStore } from "@/lib/store/useAppStore";
 import { cn } from "@/lib/utils";
 
 const WORKSPACE_NAV = [
-  { name: "Overview", href: "/", icon: LayoutDashboard },
+  { name: "Overview", href: "/dashboard", icon: LayoutDashboard },
   { name: "Jobs", href: "/jobs", icon: Briefcase },
   { name: "Candidates", href: "/candidates", icon: Users },
   { name: "Resume Screening", href: "/screening", icon: Sparkles, badge: "AI" },
@@ -36,7 +36,7 @@ const MANAGEMENT_NAV = [
 ];
 
 const DOCS_NAV = [
-  { name: "Architecture & Blueprint", href: "/landing", icon: Layers, badge: "Blueprint" },
+  { name: "Landing & Architecture", href: "/", icon: Layers, badge: "Home" },
 ];
 
 export function Sidebar() {
@@ -58,7 +58,7 @@ export function Sidebar() {
       {/* Top Branding */}
       <div>
         <div className="h-14 border-b border-surface-border flex items-center justify-between px-3.5">
-          <Link href="/" className="flex items-center gap-2.5 overflow-hidden">
+          <Link href="/dashboard" className="flex items-center gap-2.5 overflow-hidden">
             <div className="w-7 h-7 rounded bg-sage-700 flex items-center justify-center text-white font-semibold text-xs tracking-wider shrink-0">
               HR
             </div>

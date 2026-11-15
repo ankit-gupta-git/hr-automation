@@ -22,17 +22,17 @@ export const Button = React.forwardRef(
 
     const variants = {
       primary:
-        "bg-sage-700 text-white hover:bg-sage-800 active:bg-sage-900 border border-sage-800 shadow-subtle",
+        "bg-blue-600 text-white hover:bg-blue-700 active:bg-blue-800 border border-blue-700 shadow-sm",
       secondary:
-        "bg-surface text-charcoal-800 hover:bg-background-subtle border border-surface-border active:bg-surface-active shadow-subtle",
+        "bg-white text-charcoal-900 hover:bg-slate-50 border border-surface-border active:bg-slate-100 shadow-subtle",
       outline:
-        "bg-transparent text-charcoal-700 border border-surface-border hover:bg-background-subtle hover:text-charcoal-900",
+        "bg-transparent text-charcoal-800 border border-surface-border hover:bg-slate-50 hover:text-black",
       ghost:
-        "bg-transparent text-charcoal-600 hover:text-charcoal-900 hover:bg-background-subtle",
+        "bg-transparent text-charcoal-700 hover:text-black hover:bg-slate-100",
       danger:
-        "bg-rose-subtle text-rose-DEFAULT border border-rose-border hover:bg-rose-100",
+        "bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100",
       sageSubtle:
-        "bg-sage-50 text-sage-800 border border-sage-200 hover:bg-sage-100",
+        "bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100",
     };
 
     const sizes = {

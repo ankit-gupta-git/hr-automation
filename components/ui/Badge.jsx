@@ -9,12 +9,12 @@ export function Badge({
   ...props
 }) {
   const variants = {
-    neutral: "bg-surface-active text-charcoal-700 border-surface-border",
-    sage: "bg-sage-50 text-sage-800 border-sage-200",
-    amber: "bg-amber-subtle text-amber-DEFAULT border-amber-border",
-    rose: "bg-rose-subtle text-rose-DEFAULT border-rose-border",
-    sky: "bg-sky-subtle text-sky-DEFAULT border-sky-border",
-    outline: "bg-transparent text-charcoal-600 border-surface-border",
+    neutral: "bg-slate-100 text-charcoal-700 border-slate-200",
+    sage: "bg-blue-50 text-blue-700 border-blue-200",
+    amber: "bg-amber-50 text-amber-800 border-amber-200",
+    rose: "bg-rose-50 text-rose-700 border-rose-200",
+    sky: "bg-sky-50 text-sky-700 border-sky-200",
+    outline: "bg-transparent text-charcoal-700 border-slate-200",
   };
 
   const sizes = {
