@@ -1,48 +1,142 @@
 # HRMS
 
-An AI-powered recruitment management platform designed for HR teams conducting systematic candidate evaluation at scale. HRMS provides intelligent resume screening, semantic job matching, structured candidate pipelines, communication workflows, and hiring analytics in a single, locally-deployable product.
+An AI-powered recruitment automation and talent intelligence platform designed for HR teams conducting systematic candidate evaluation at scale. HRMS delivers client-side document extraction, Google Gemini structured entity parsing, deterministic 4-factor candidate scoring, real-time pipeline management, automated email communications, and hiring analytics.
 
 ---
 
-## Architecture
+## System Architecture
+
+![HRMS System Architecture Diagram](public/architecture.png)
 
 ```
 Client (Browser)
   |
-  |-- Next.js App Router (Server Components + Client Components)
-  |     |-- /app/page.js           (Overview Dashboard)
-  |     |-- /app/jobs/             (Job Management)
-  |     |-- /app/resumes/          (Resume Upload & Parsing)
-  |     |-- /app/screening/        (AI Screening & Ranking)
-  |     |-- /app/candidates/       (Candidate Profiles)
-  |     |-- /app/communications/   (Email Workflow)
-  |     |-- /app/analytics/        (Hiring Analytics)
-  |     |-- /app/settings/         (Weights & Configuration)
-  |     |-- /app/landing/          (Product Landing Page)
+  |-- Next.js 14 App Router (Server & Client Components)
+  |     |-- /app/page.js           (Product Landing Page & Creative Showcase)
+  |     |-- /app/dashboard/        (Recruitment Overview Command Center)
+  |     |-- /app/jobs/             (Requisition Management & Job Detail)
+  |     |-- /app/resumes/          (Multi-Resume Upload & Client-Side Ingestion)
+  |     |-- /app/screening/        (Automated AI Screening & Candidate Leaderboard)
+  |     |-- /app/candidates/       (Candidate Dossiers, Timeline & Audit Notes)
+  |     |-- /app/communications/   (Automated Candidate Email Dispatch & Templates)
+  |     |-- /app/analytics/        (Funnel Metrics, Quality Distribution & Velocity)
+  |     |-- /app/settings/         (Customizable 4-Factor Weights & Config)
   |
-  |-- Next.js API Routes (Server Only)
-        |-- /api/ai/status          (GET — AI availability check)
-        |-- /api/ai/extract-resume  (POST — Gemini resume extraction)
-        |-- /api/ai/match-job       (POST — Gemini job matching)
+  |-- Next.js Serverless API Layer (Node.js Server Runtime)
+        |-- /api/ai/status          (GET  — AI health & model availability check)
+        |-- /api/ai/extract-resume  (POST — Google Gemini structured candidate extraction)
+        |-- /api/ai/match-job       (POST — Semantic evidence generation against job specs)
 
-AI Service Layer (Server Only — lib/ai/)
-  |-- gemini.js            (Gemini client, availability check, structured generation)
-  |-- resumeExtraction.js  (Extraction orchestration, schema mapping)
-  |-- jobMatching.js       (Semantic matching evidence generation)
-  |-- prompts.js           (System prompts and prompt builders)
-  |-- validators.js        (Data validators, phone/email normalization)
-
-Document Parsing Layer (Browser — lib/parser/)
-  |-- pdfParser.js         (PDF.js text extraction, runs in browser only)
-  |-- docxParser.js        (Mammoth.js DOCX extraction, runs in browser only)
-  |-- resumeExtractor.js   (Heuristic entity extraction — name, email, skills)
-
-Scoring Engine (lib/screening/)
-  |-- screeningEngine.js   (Deterministic 4-factor weighted scoring)
-
-State Management
-  |-- lib/store/useAppStore.js  (Zustand persistent store)
+Service & Processing Layers:
+  |-- Document Parsing Layer (Browser Memory)
+  |     |-- pdfParser.js         (pdfjs-dist 3.11 text extraction)
+  |     |-- docxParser.js        (Mammoth.js 1.8 document extraction)
+  |     |-- resumeExtractor.js   (Fallback heuristic regex & keyword extractor)
+  |
+  |-- AI Service Layer (Server Only — lib/ai/)
+  |     |-- gemini.js            (Multi-model Gemini client with fallback)
+  |     |-- resumeExtraction.js  (Extraction orchestration & schema mapping)
+  |     |-- jobMatching.js       (Semantic alignment & discrepancy evidence)
+  |     |-- prompts.js           (System prompts with anti-hallucination rules)
+  |     |-- validators.js        (Zod schemas, +91 phone & email normalization)
+  |
+  |-- Scoring Engine (lib/screening/)
+  |     |-- screeningEngine.js   (Auditable, deterministic 4-factor scoring algorithm)
+  |
+  |-- State & Storage
+        |-- lib/store/useAppStore.js (Zustand store with persistent local storage)
 ```
+
+---
+
+## End-to-End Processing Pipeline
+
+The platform uses a five-stage hybrid architecture that pairs client-side document processing with server-side AI and deterministic algorithmic scoring:
+
+```
+[HR Uploads Resumes] (PDF / DOCX)
+         │
+         ▼
+[Stage 1: Browser Ingestion] ────► In-memory text extraction via PDF.js / Mammoth.js
+         │                        (Zero unencrypted cloud storage exposure)
+         ▼
+[Stage 2: Gemini AI Parsing] ───► POST /api/ai/extract-resume
+         │                        Strict JSON Schema, null for unknowns, phone/email clean
+         ▼
+[Stage 3: Semantic Alignment] ──► POST /api/ai/match-job
+         │                        Compares Candidate Fact Sheet vs Job Requisition
+         ▼
+[Stage 4: 4-Factor Engine] ─────► Deterministic mathematical rubric (Skills 40%, Exp 30%, Domain 20%, Edu 10%)
+         │                        Generates reproducible 0-100 score + Recommendation
+         ▼
+[Stage 5: Recruiter Actions] ───► Leaderboard, 1-Click Shortlist, Dossiers, Email Automations
+```
+
+### Stage 1: Document Ingestion & In-Memory Parsing (Browser)
+- **Technology:** `pdfjs-dist` (3.11) & `Mammoth.js` (1.8) running directly in the client browser.
+- **Workflow:** When an HR user drops 1 to 50+ resume files (PDF or DOCX), raw files are read into client memory via `FileReader` and parsed into clean plain text strings.
+- **Security & Privacy:** Raw binary files are processed locally on the client machine; no sensitive resume documents are uploaded to third-party file storage buckets or exposed across the wire unencrypted.
+
+### Stage 2: Structured Entity Extraction (Google Gemini AI)
+- **Technology:** Google Gemini 1.5 Flash (`@google/generative-ai`) via Next.js server route `/api/ai/extract-resume`.
+- **Workflow:** Cleaned resume text is sent to the server. Gemini extracts structured candidate entities against a strict JSON schema:
+  - Full Name & Contact Info (Phone normalized to `+91 XXXXX XXXXX`, email validated)
+  - Chronological Work Experience (Companies, titles, start/end dates, total years computed)
+  - Hard & Soft Technical Skills (Normalized vocabulary)
+  - Formal Education & Degree Tiers (B.Tech, M.Tech, MCA, etc.)
+  - Certifications, Projects, and Professional Summary
+- **Anti-Hallucination Guardrails:** System prompts instruct the LLM to output `null` for any missing field rather than inferring or fabricating details.
+
+### Stage 3: Semantic Job Matching & Evidence Generation
+- **Technology:** Server Route `/api/ai/match-job` with Google Gemini.
+- **Workflow:** For a selected job requisition, the candidate's structured fact sheet and the job specification (required skills, optional skills, experience bounds, domain requirements) are submitted.
+- **Output:** AI acts strictly as an objective evidence evaluator, returning:
+  - Matched Required Skills and Matched Bonus Skills
+  - Missing Skills and Skills Gap Analysis
+  - Experience Alignment (Years deficit or surplus)
+  - Domain Relevance Assessment (Contextual keyword & project overlap)
+  - Executive Screening Justification (Reasoning summary)
+
+### Stage 4: Deterministic 4-Factor Scoring Engine
+- **Technology:** Algorithmic JavaScript engine (`lib/screening/screeningEngine.js`).
+- **Why Deterministic?** Large language models are prone to temperature variance and prompt drift. By separating qualitative evidence extraction (AI) from quantitative score calculation (deterministic math), candidate evaluations are **100% reproducible, objective, and legally auditable**.
+- **Scoring Rubric (Default Weights):**
+  1. **Skills Match (40%):** Proportional ratio of required job skills possessed by the applicant, plus weighted bonus for secondary skills.
+  2. **Experience Proximity (30%):** Compares total verified work experience against job bounds `[minExp, maxExp]`. Penalty curves apply for under-experience; moderate taper for over-qualification.
+  3. **Domain Relevance (20%):** Evaluates candidate's past industry, product, and tech stack alignment with requisition keywords.
+  4. **Education Tier (10%):** Matches highest attained degree and field of study against requisition requirements.
+- **Recommendation Thresholds:**
+  - `88 – 100`: **Strong Hire** (Immediate interview fast-track)
+  - `75 – 87`: **Hire** (Proceed to technical screening)
+  - `65 – 74`: **Potential Hire** (Hold for hiring manager review)
+  - `< 65`: **Do Not Proceed** (Automated respectful rejection)
+
+### Stage 5: Recruiter Command & Workflow Automation
+- **Technology:** `Zustand` with `localStorage` persistent caching, Lucide React, and Tailwind CSS.
+- **Workflow:** Candidates are instantly ranked in the leaderboard table with score badges, skill pills, and recommendation indicators. HR recruiters can:
+  - Inspect full candidate dossiers with side-by-side gap analysis.
+  - Advance candidates through hiring stages: `Applied` ➔ `Screening` ➔ `Interview` ➔ `Offered` ➔ `Rejected`.
+  - Trigger one-click automated email communications using dynamic candidate merge tags (`{{candidate_name}}`, `{{job_title}}`).
+  - View talent funnel metrics and score distributions in `/app/analytics`.
+
+---
+
+## How the Engine Filters Similar Resumes for Different Jobs
+
+When recruiters ask: *"How will the platform filter similar CVs across different job requisitions?"*
+
+The system employs **Requisition-Specific Semantic Disambiguation**:
+
+1. **Job-Specific Skill Weighting:** Two candidates with similar full-stack profiles will score differently when evaluated against a **Backend Engineer** role vs a **Frontend Engineer** role:
+   - For a *Backend (Node/Go/PostgreSQL)* role, Candidate A with heavy relational database and microservice experience receives full 40% skills weight and 20% domain weight.
+   - Candidate B with React/Tailwind/CSS focus will be penalized in the missing skills breakdown, dropping their score below the threshold.
+2. **Experience Delta Penalization:** A 6-year experienced developer evaluated for an Entry-Level role (0–2 years) vs a Staff/Lead role (8+ years) receives calibrated experience scores:
+   - For Junior roles: Mild overqualification dampener.
+   - For Lead roles: Experience deficit penalty is calculated proportionally `(candidateYears / minYears) * 30`.
+3. **Domain & Industry Context Overlap:** The engine evaluates semantic industry context (e.g. Fintech, Healthcare, E-Commerce, DevTools). A candidate with payments gateway experience scores higher for a Banking Tech job than an identical-years candidate from Gaming.
+4. **Transparent Audit Trail:** Every candidate profile includes an explicit breakdown table showing exactly which required skills were matched, which were missing, and the mathematical contribution of each factor.
+
+---
 
 ---
 
@@ -103,7 +197,7 @@ If the key is absent or set to the placeholder value, the application runs in De
 GEMINI_API_KEY=your_gemini_api_key_here
 
 # Application metadata (optional)
-NEXT_PUBLIC_APP_NAME=Orbit HR
+NEXT_PUBLIC_APP_NAME=HRMS
 PORT=3000
 ```
 
@@ -133,9 +227,8 @@ cp .env.example .env
 npm run dev
 ```
 
-The application starts at http://localhost:3000
-
-The landing page is at http://localhost:3000/landing
+The application starts at http://localhost:3000 (Creative Landing Page).
+The main recruiter dashboard workspace is at http://localhost:3000/dashboard
 
 ---
 
