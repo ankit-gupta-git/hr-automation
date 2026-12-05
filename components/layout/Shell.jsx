@@ -1,13 +1,19 @@
 "use client";
 
-import React from "react";
+import React, { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { Sidebar } from "./Sidebar";
 import { TopNav } from "./TopNav";
+import { useAppStore } from "@/lib/store/useAppStore";
 
 export function Shell({ children }) {
   const pathname = usePathname();
   const isLanding = pathname === "/";
+  const hydrateFromServer = useAppStore((s) => s.hydrateFromServer);
+
+  useEffect(() => {
+    hydrateFromServer();
+  }, [hydrateFromServer]);
 
   if (isLanding) {
     return (

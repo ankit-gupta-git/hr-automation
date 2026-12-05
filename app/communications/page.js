@@ -34,8 +34,8 @@ function CommunicationsPageContent() {
     jobs,
     templates,
     sentCommunications,
-    sendSimulatedEmail,
-    updateTemplate,
+    sendEmail,
+    emailStatus,
   } = useAppStore();
 
   const [activeTab, setActiveTab] = useState("composer");
@@ -51,11 +51,19 @@ function CommunicationsPageContent() {
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
-  const [sendSuccessToast, setSendSuccessToast] = useState(false);
+  const [isSending, setIsSending] = useState(false);
+  const [sendFeedback, setSendFeedback] = useState(null);
+  const [sendError, setSendError] = useState("");
 
   useEffect(() => {
     animatePageIn(containerRef.current);
   }, []);
+
+  useEffect(() => {
+    if (!selectedCandidateId && candidates.length > 0) {
+      setSelectedCandidateId(queryCandidateId || candidates[0].id);
+    }
+  }, [candidates, selectedCandidateId, queryCandidateId]);
 
   const activeCandidate = candidates.find((c) => c.id === selectedCandidateId);
   const activeJob = jobs.find((j) => j.id === activeCandidate?.jobId);
@@ -82,23 +90,38 @@ function CommunicationsPageContent() {
     }
   }, [selectedTemplateId, selectedCandidateId]);
 
-  const handleSendEmail = () => {
-    if (!activeCandidate) return;
+  const handleSendEmail = async () => {
+    if (!activeCandidate || isSending) return;
+    setIsSending(true);
+    setSendError("");
+    setSendFeedback(null);
 
-    sendSimulatedEmail({
-      candidateId: activeCandidate.id,
-      candidateName: activeCandidate.name,
-      candidateEmail: activeCandidate.email,
-      jobTitle: activeJob ? activeJob.title : "Requisition",
-      templateId: activeTemplate?.id || "custom",
-      templateName: activeTemplate?.name || "Custom Message",
-      subject,
-      body,
-    });
+    try {
+      const result = await sendEmail({
+        candidateId: activeCandidate.id,
+        candidateName: activeCandidate.name,
+        candidateEmail: activeCandidate.email,
+        jobTitle: activeJob ? activeJob.title : "Requisition",
+        templateId: activeTemplate?.id || "custom",
+        templateName: activeTemplate?.name || "Custom Message",
+        subject,
+        body,
+      });
 
-    setSendSuccessToast(true);
-    setTimeout(() => setSendSuccessToast(false), 3000);
+      setSendFeedback({
+        email: activeCandidate.email,
+        simulated: Boolean(result?.simulated),
+        provider: result?.provider || "demo",
+      });
+      setTimeout(() => setSendFeedback(null), 5000);
+    } catch (err) {
+      setSendError(err.message || "Failed to send email.");
+    } finally {
+      setIsSending(false);
+    }
   };
+
+  const isLiveEmail = Boolean(emailStatus?.configured);
 
   return (
     <div ref={containerRef} className="space-y-6">
@@ -113,11 +136,19 @@ function CommunicationsPageContent() {
           </p>
         </div>
 
-        {/* Demo Mode Notice */}
+        {/* Live vs Demo Mode Notice */}
         <div className="flex items-center gap-2 px-3 py-1.5 rounded bg-sage-50 border border-sage-200 text-xs text-sage-900">
           <Sparkles className="w-3.5 h-3.5 text-sage-700 shrink-0" />
           <span>
-            <strong>Simulated Dispatch:</strong> Communications execute in safe demo sandbox with complete audit trail.
+            {isLiveEmail ? (
+              <>
+                <strong>Live Email Active:</strong> Sending real emails via {emailStatus.label}.
+              </>
+            ) : (
+              <>
+                <strong>Simulated Dispatch:</strong> Configure SMTP or Resend in <code className="font-mono">.env</code> to send real emails.
+              </>
+            )}
           </span>
         </div>
       </div>
@@ -134,17 +165,36 @@ function CommunicationsPageContent() {
       />
 
       {/* Success Toast Banner */}
-      {sendSuccessToast && (
+      {sendFeedback && (
         <div className="p-3 bg-sage-50 text-sage-900 border border-sage-200 rounded-lg flex items-center justify-between text-xs animate-fadeIn">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-sage-700" />
             <span>
-              Simulated email successfully delivered to <strong>{activeCandidate?.email}</strong>. Activity timeline updated!
+              {sendFeedback.simulated ? "Simulated email logged for" : "Real email delivered to"}{" "}
+              <strong>{sendFeedback.email}</strong> ({sendFeedback.provider.toUpperCase()}). Activity timeline updated!
             </span>
           </div>
           <button
-            onClick={() => setSendSuccessToast(false)}
+            onClick={() => setSendFeedback(null)}
             className="text-sage-700 hover:text-sage-900 text-xs font-semibold"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {/* Error Banner */}
+      {sendError && (
+        <div className="p-3 bg-rose-50 text-rose-900 border border-rose-200 rounded-lg flex items-center justify-between text-xs">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-rose-700" />
+            <span>
+              <strong>Delivery Error:</strong> {sendError}
+            </span>
+          </div>
+          <button
+            onClick={() => setSendError("")}
+            className="text-rose-700 hover:text-rose-900 text-xs font-semibold"
           >
             Dismiss
           </button>
@@ -263,10 +313,15 @@ function CommunicationsPageContent() {
                 <Button
                   variant="primary"
                   size="sm"
+                  disabled={isSending || !activeCandidate}
                   onClick={handleSendEmail}
                 >
                   <Send className="w-3.5 h-3.5" />
-                  Send Simulated Email
+                  {isSending
+                    ? "Sending..."
+                    : isLiveEmail
+                    ? "Send Real Email"
+                    : "Send Simulated Email"}
                 </Button>
               </div>
             </div>
@@ -279,15 +334,15 @@ function CommunicationsPageContent() {
                 <Eye className="w-3.5 h-3.5 text-sage-700" />
                 Client-Rendered Email Preview
               </h3>
-              <Badge variant="sage" size="sm">
-                Sandbox Mode
+              <Badge variant={isLiveEmail ? "sage" : "amber"} size="sm">
+                {isLiveEmail ? emailStatus.label : "Sandbox Mode"}
               </Badge>
             </div>
 
             <div className="bg-background-subtle p-4 rounded border border-surface-border/80 space-y-3 text-xs">
               <div className="space-y-1 pb-2 border-b border-surface-border">
                 <div className="text-charcoal-500 text-[11px]">
-                  <strong className="text-charcoal-700">From:</strong> Pooja Sharma &lt;talent@orbithr.internal&gt;
+                  <strong className="text-charcoal-700">From:</strong> HRMS Talent Acquisition
                 </div>
                 <div className="text-charcoal-500 text-[11px]">
                   <strong className="text-charcoal-700">To:</strong> {activeCandidate?.name} &lt;{activeCandidate?.email}&gt;
@@ -303,7 +358,15 @@ function CommunicationsPageContent() {
             </div>
 
             <div className="p-3 bg-amber-subtle text-amber-DEFAULT border border-amber-border rounded text-[11px] leading-relaxed">
-              <strong>Notice:</strong> In demonstration mode, messages are cataloged into the platform state log and candidate timeline rather than being dispatched via actual SMTP server.
+              {isLiveEmail ? (
+                <>
+                  <strong>Live Delivery:</strong> Clicking Send will deliver an actual email to <strong>{activeCandidate?.email || "the candidate"}</strong> via {emailStatus.label} and log it to the audit trail.
+                </>
+              ) : (
+                <>
+                  <strong>Notice:</strong> No SMTP or Resend credentials detected. Messages log locally in sandbox mode until <code className="font-mono">SMTP_USER</code>/<code className="font-mono">SMTP_PASS</code> or <code className="font-mono">RESEND_API_KEY</code> is added.
+                </>
+              )}
             </div>
           </div>
         </div>

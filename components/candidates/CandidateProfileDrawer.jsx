@@ -18,6 +18,9 @@ import {
   UserX,
   ExternalLink,
   MessageSquare,
+  Mic,
+  Volume2,
+  Square,
 } from "lucide-react";
 import { useAppStore } from "@/lib/store/useAppStore";
 import { Drawer } from "@/components/ui/Drawer";
@@ -42,11 +45,81 @@ export function CandidateProfileDrawer({
 
   const [activeTab, setActiveTab] = useState("overview");
   const [newNote, setNewNote] = useState("");
+  const [isSpeakingBrief, setIsSpeakingBrief] = useState(false);
+  const [briefAudioRef] = useState(() => ({ current: null }));
 
   const candidate = candidates.find((c) => c.id === candidateId);
   const targetJob = jobs.find((j) => j.id === candidate?.jobId);
 
   if (!candidate) return null;
+
+  const stopBriefAudio = () => {
+    if (briefAudioRef.current) {
+      briefAudioRef.current.pause();
+      briefAudioRef.current = null;
+    }
+    if (typeof window !== "undefined" && window.speechSynthesis) {
+      window.speechSynthesis.cancel();
+    }
+    setIsSpeakingBrief(false);
+  };
+
+  const handlePlayCandidateBrief = async () => {
+    if (isSpeakingBrief) {
+      stopBriefAudio();
+      return;
+    }
+
+    const briefText = `Candidate Briefing for ${candidate.name}. Current role: ${
+      candidate.currentRole || "Applicant"
+    } at ${candidate.currentCompany || "their current organization"}, with ${
+      candidate.yearsOfExperience || 0
+    } years of experience. Target position: ${
+      targetJob ? targetJob.title : "Open Requisition"
+    }. Overall match score is ${candidate.matchScore || 0} percent, recommended as ${
+      candidate.recommendation || "Review"
+    }. Top skills include ${(candidate.skills || []).slice(0, 5).join(", ")}. ${
+      candidate.summary || ""
+    }`;
+
+    setIsSpeakingBrief(true);
+    try {
+      const res = await fetch("/api/elevenlabs/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: briefText }),
+      });
+
+      if (res.ok) {
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const audio = new Audio(url);
+        briefAudioRef.current = audio;
+        audio.onended = () => {
+          URL.revokeObjectURL(url);
+          setIsSpeakingBrief(false);
+        };
+        audio.onerror = () => {
+          URL.revokeObjectURL(url);
+          setIsSpeakingBrief(false);
+        };
+        await audio.play();
+        return;
+      }
+    } catch {
+      // Fallback cleanly to browser Web Speech API
+    }
+
+    if (typeof window !== "undefined" && window.speechSynthesis) {
+      const utterance = new SpeechSynthesisUtterance(briefText);
+      utterance.rate = 1.02;
+      utterance.onend = () => setIsSpeakingBrief(false);
+      utterance.onerror = () => setIsSpeakingBrief(false);
+      window.speechSynthesis.speak(utterance);
+    } else {
+      setIsSpeakingBrief(false);
+    }
+  };
 
   const handleAddNote = (e) => {
     e.preventDefault();
@@ -85,6 +158,12 @@ export function CandidateProfileDrawer({
           </div>
 
           <div className="flex items-center gap-2">
+            <Link href={`/voice-screening?candidateId=${encodeURIComponent(candidate.id)}`}>
+              <Button variant="outline" size="sm" onClick={onClose}>
+                <Mic className="w-3.5 h-3.5" />
+                Voice Interview
+              </Button>
+            </Link>
             <Button
               variant="secondary"
               size="sm"
@@ -191,9 +270,28 @@ export function CandidateProfileDrawer({
             {/* Professional Summary */}
             {candidate.summary && (
               <div>
-                <h4 className="font-semibold text-charcoal-900 uppercase font-mono text-[11px] tracking-wider mb-1.5">
-                  Professional Summary
-                </h4>
+                <div className="flex items-center justify-between mb-1.5">
+                  <h4 className="font-semibold text-charcoal-900 uppercase font-mono text-[11px] tracking-wider">
+                    Professional Summary
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={handlePlayCandidateBrief}
+                    className="inline-flex items-center gap-1.5 px-2 py-1 rounded text-[11px] font-medium border border-sage-200 bg-sage-50 text-sage-900 hover:bg-sage-100 transition-colors"
+                  >
+                    {isSpeakingBrief ? (
+                      <>
+                        <Square className="w-3 h-3" />
+                        Stop Audio Brief
+                      </>
+                    ) : (
+                      <>
+                        <Volume2 className="w-3 h-3" />
+                        Listen to AI Brief
+                      </>
+                    )}
+                  </button>
+                </div>
                 <p className="p-3 bg-surface border border-surface-border rounded text-charcoal-800 leading-relaxed">
                   {candidate.summary}
                 </p>

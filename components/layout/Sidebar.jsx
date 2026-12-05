@@ -17,6 +17,7 @@ import {
   UploadCloud,
   Layers,
   BookOpen,
+  Mic,
 } from "lucide-react";
 import { useAppStore } from "@/lib/store/useAppStore";
 import { cn } from "@/lib/utils";
@@ -26,6 +27,7 @@ const WORKSPACE_NAV = [
   { name: "Jobs", href: "/jobs", icon: Briefcase },
   { name: "Candidates", href: "/candidates", icon: Users },
   { name: "Resume Screening", href: "/screening", icon: Sparkles, badge: "AI" },
+  { name: "Voice Screening", href: "/voice-screening", icon: Mic, badge: "11Labs" },
   { name: "Resumes Hub", href: "/resumes", icon: UploadCloud },
   { name: "Communications", href: "/communications", icon: Mail },
 ];

@@ -32,6 +32,7 @@ export default function ResumesHubPage() {
     selectedJobId,
     setSelectedJobId,
     addCandidate,
+    addResumeRecord,
     weights,
   } = useAppStore();
 
@@ -45,6 +46,12 @@ export default function ResumesHubPage() {
   useEffect(() => {
     animatePageIn(containerRef.current);
   }, []);
+
+  useEffect(() => {
+    if (!targetJobId && (selectedJobId || jobs.length > 0)) {
+      setTargetJobId(selectedJobId || jobs[0]?.id || "");
+    }
+  }, [targetJobId, selectedJobId, jobs]);
 
   const currentJob = jobs.find((j) => j.id === targetJobId);
 
@@ -150,8 +157,20 @@ export default function ResumesHubPage() {
         uploadedAt: new Date().toISOString(),
       };
 
-      // Add to store
+      // Add to store (and PostgreSQL if connected)
       addCandidate(candidateRecord);
+      addResumeRecord({
+        id: `res-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        name: item.name,
+        size: item.size,
+        type: item.file?.type || "",
+        uploadedAt: candidateRecord.uploadedAt,
+        status: isDuplicate ? "duplicate" : "completed",
+        candidateId: candidateRecord.id,
+        candidateName: candidateRecord.name,
+        jobId: targetJobId,
+        duplicate: isDuplicate,
+      });
 
       setUploadQueue((prev) =>
         prev.map((i) =>

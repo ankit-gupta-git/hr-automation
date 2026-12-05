@@ -81,6 +81,7 @@ export function TopNav() {
       jobs: "Jobs Management",
       candidates: "Candidates Directory",
       screening: "AI Resume Screening",
+      "voice-screening": "ElevenLabs Voice Screening",
       resumes: "Resumes Hub",
       communications: "Communications",
       analytics: "Recruitment Analytics",

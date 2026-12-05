@@ -22,13 +22,29 @@ import { animatePageIn } from "@/lib/animations";
 
 export default function SettingsPage() {
   const containerRef = useRef(null);
-  const { weights, updateWeights, resetToSeedData, candidates, jobs } =
-    useAppStore();
+  const {
+    weights,
+    updateWeights,
+    resetToSeedData,
+    clearAllData,
+    candidates,
+    jobs,
+    dbConnected,
+    dbConfigured,
+    dbError,
+    emailStatus,
+    elevenLabsStatus,
+  } = useAppStore();
 
   const [localWeights, setLocalWeights] = useState(weights);
   const [saveFeedback, setSaveFeedback] = useState(false);
   const [resetFeedback, setResetFeedback] = useState(false);
+  const [clearFeedback, setClearFeedback] = useState(false);
   const [aiStatus, setAiStatus] = useState({ available: false, mode: "demo", message: "Checking AI service status..." });
+
+  useEffect(() => {
+    setLocalWeights(weights);
+  }, [weights]);
 
   useEffect(() => {
     animatePageIn(containerRef.current);
@@ -45,12 +61,20 @@ export default function SettingsPage() {
     setTimeout(() => setSaveFeedback(false), 2000);
   };
 
-  const handleResetData = () => {
-    if (confirm("Reset all platform state (candidates, jobs, communications) back to initial seed data?")) {
-      resetToSeedData();
+  const handleResetData = async () => {
+    if (confirm("Load sample demonstration jobs and candidates into the workspace?")) {
+      await resetToSeedData();
       setLocalWeights(DEFAULT_WEIGHTS);
       setResetFeedback(true);
       setTimeout(() => setResetFeedback(false), 2000);
+    }
+  };
+
+  const handleClearData = async () => {
+    if (confirm("Remove all dummy/sample jobs, candidates, resumes, and logs to start with a clean workspace?")) {
+      await clearAllData();
+      setClearFeedback(true);
+      setTimeout(() => setClearFeedback(false), 2000);
     }
   };
 
@@ -85,8 +109,8 @@ export default function SettingsPage() {
           </p>
         </div>
 
-        <Badge variant="sage" size="md">
-          Live Sandbox Active
+        <Badge variant={dbConnected ? "sage" : "amber"} size="md">
+          {dbConnected ? "Live PostgreSQL DB" : "Local Demo Sandbox"}
         </Badge>
       </div>
 
@@ -218,17 +242,28 @@ export default function SettingsPage() {
         </div>
 
         <p className="text-xs text-charcoal-600 leading-relaxed">
-          HRMS persists all modifications in browser LocalStorage. Use these controls to reset the workspace to pristine seed records or backup state before a live HR demonstration.
+          {dbConnected
+            ? "Connected to Supabase PostgreSQL. Changes persist across browsers and devices. Use Clear Workspace to remove all records, or load sample profiles for testing."
+            : "Currently using browser LocalStorage because Supabase is not configured yet. You can clear all dummy data right now or connect Supabase in .env for persistent real data."}
         </p>
 
         <div className="flex flex-wrap items-center gap-3 pt-2">
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={handleClearData}
+          >
+            {clearFeedback ? <Check className="w-3.5 h-3.5" /> : null}
+            {clearFeedback ? "Workspace Cleared" : "Clear All Dummy Data (Start Clean)"}
+          </Button>
+
           <Button
             variant="secondary"
             size="sm"
             onClick={handleResetData}
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            {resetFeedback ? "Platform Reset Complete" : "Reset to Seed Records"}
+            {resetFeedback ? "Sample Data Loaded" : "Load Sample Records"}
           </Button>
 
           <Button
@@ -248,24 +283,69 @@ export default function SettingsPage() {
           <div className="flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-sage-700" />
             <h3 className="text-sm font-bold text-charcoal-900">
-              Architectural Service Plugs
+              Database, Email &amp; Voice AI Connections
             </h3>
           </div>
-          <Badge variant="sage" size="sm">
-            Modular Ready
+          <Badge variant={dbConnected && emailStatus?.configured ? "sage" : "amber"} size="sm">
+            {dbConnected && emailStatus?.configured ? "Production Ready" : "Setup Pending"}
           </Badge>
         </div>
 
         <div className="space-y-2 text-xs">
-          <div className="p-3 bg-background-subtle rounded border border-surface-border flex items-center justify-between">
+          <div className="p-3 bg-background-subtle rounded border border-surface-border flex items-center justify-between gap-4">
+            <div>
+              <span className="font-semibold text-charcoal-900">PostgreSQL Database (Supabase):</span>
+              <p className="text-charcoal-500 text-[11px]">
+                {dbConnected
+                  ? "Connected to Supabase PostgreSQL — jobs, candidates, resumes, and audit logs persist on server."
+                  : dbError
+                  ? `Configured in .env, but schema error: ${dbError}`
+                  : "Not configured yet. Add SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY to .env."}
+              </p>
+            </div>
+            <Badge variant={dbConnected ? "sage" : "amber"} size="sm">
+              {dbConnected ? "Connected" : dbConfigured ? "Schema Error" : "Local Only"}
+            </Badge>
+          </div>
+
+          <div className="p-3 bg-background-subtle rounded border border-surface-border flex items-center justify-between gap-4">
             <div>
               <span className="font-semibold text-charcoal-900">Email Gateway:</span>
               <p className="text-charcoal-500 text-[11px]">
-                Currently operating in <strong>Client Demo Sandbox</strong>. Pluggable to SendGrid, Resend, or AWS SES.
+                {emailStatus?.configured
+                  ? `Live delivery active via ${emailStatus.label}.`
+                  : "Running in Sandbox Mode. Add Gmail SMTP (SMTP_USER + SMTP_PASS) or RESEND_API_KEY in .env."}
               </p>
             </div>
-            <Badge variant="neutral" size="sm">
-              Sandbox Active
+            <Badge variant={emailStatus?.configured ? "sage" : "neutral"} size="sm">
+              {emailStatus?.configured ? emailStatus.label : "Sandbox Active"}
+            </Badge>
+          </div>
+
+          <div className="p-3 bg-background-subtle rounded border border-surface-border flex items-center justify-between gap-4">
+            <div>
+              <span className="font-semibold text-charcoal-900">ElevenLabs Voice AI (11Labs):</span>
+              <p className="text-charcoal-500 text-[11px]">
+                {elevenLabsStatus?.agentConfigured
+                  ? "Live Conversational AI Voice Agent & Flash v2.5 TTS active."
+                  : elevenLabsStatus?.ttsConfigured
+                  ? "ElevenLabs Flash v2.5 TTS active (add ELEVENLABS_AGENT_ID for live voice agent)."
+                  : "Using free Browser Web Speech fallback. Add ELEVENLABS_API_KEY (and ELEVENLABS_AGENT_ID) in .env."}
+              </p>
+            </div>
+            <Badge
+              variant={
+                elevenLabsStatus?.agentConfigured || elevenLabsStatus?.ttsConfigured
+                  ? "sage"
+                  : "neutral"
+              }
+              size="sm"
+            >
+              {elevenLabsStatus?.agentConfigured
+                ? "Agent + TTS Active"
+                : elevenLabsStatus?.ttsConfigured
+                ? "TTS Active"
+                : "Browser Fallback"}
             </Badge>
           </div>
 
